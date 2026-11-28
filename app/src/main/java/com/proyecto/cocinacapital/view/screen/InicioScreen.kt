@@ -35,6 +35,7 @@ import androidx.navigation.NavController
 import com.proyecto.cocinacapital.navigation.Rutas
 import com.proyecto.cocinacapital.util.obtenerUbicacion
 import com.proyecto.cocinacapital.view.components.BarraInferiorCliente
+import com.proyecto.cocinacapital.view.components.EstadoCarga
 import com.proyecto.cocinacapital.viewmodel.InicioViewModel
 import com.proyecto.cocinacapital.viewmodel.PromocionConDistancia
 import kotlinx.coroutines.delay
@@ -50,7 +51,14 @@ fun PantallaInicio(
     val error by viewModel.error.collectAsState()
     val comprandoIds by viewModel.comprandoIds.collectAsState()
     val nombreUsuario by viewModel.nombreUsuario.collectAsState()
+    val cargando by viewModel.cargando.collectAsState()
+    val errorCarga by viewModel.errorCarga.collectAsState()
     val context = LocalContext.current
+
+    // Cada vez que se entra a la pantalla se piden las promociones a ms-promociones
+    LaunchedEffect(Unit) {
+        viewModel.cargarPromociones()
+    }
 
     val lanzadorPermiso = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -131,6 +139,13 @@ fun PantallaInicio(
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             }
 
+            EstadoCarga(
+                cargando = cargando,
+                error = errorCarga,
+                hayDatos = promociones.isNotEmpty(),
+                onReintentar = viewModel::cargarPromociones
+            )
+
             LazyColumn(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -181,6 +196,13 @@ private fun TarjetaPromocion(
                         )
                     }
                 }
+            }
+            if (promocion.direccion.isNotBlank()) {
+                Text(
+                    promocion.direccion,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
             promocionConDistancia.distanciaKm?.let {
                 Text(

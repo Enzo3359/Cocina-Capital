@@ -1,49 +1,43 @@
 package com.proyecto.cocinacapital.repository
 
 import com.proyecto.cocinacapital.model.Promocion
-import com.proyecto.cocinacapital.model.PromocionDao
-import kotlinx.coroutines.flow.Flow
+import com.proyecto.cocinacapital.network.PromocionApi
+import com.proyecto.cocinacapital.network.dto.aModelo
+import com.proyecto.cocinacapital.network.dto.aRequest
+import com.proyecto.cocinacapital.network.exigirExito
+import com.proyecto.cocinacapital.network.llamadaApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
-class PromocionRepository(private val dao: PromocionDao) {
+/**
+ * Fuente de verdad: ms-promociones. Se guarda en memoria la última lista recibida
+ * para que todas las pantallas que la observan se actualicen al crear, editar o eliminar.
+ */
+class PromocionRepository(private val api: PromocionApi) {
 
-    val promociones: Flow<List<Promocion>> = dao.obtenerTodas()
+    private val _promociones = MutableStateFlow<List<Promocion>>(emptyList())
+    val promociones: StateFlow<List<Promocion>> = _promociones.asStateFlow()
 
-    suspend fun sembrarSiVacio() {
-        if (dao.contar() == 0) {
-            dao.insertarTodas(promocionesDeEjemplo())
-        }
+    suspend fun refrescar() {
+        _promociones.value = llamadaApi { api.listar() }.map { it.aModelo() }
     }
 
-    suspend fun crear(promocion: Promocion) = dao.insertar(promocion)
+    suspend fun crear(promocion: Promocion): Promocion {
+        val creada = llamadaApi { api.crear(promocion.aRequest()) }.aModelo()
+        _promociones.update { it + creada }
+        return creada
+    }
 
-    suspend fun actualizar(promocion: Promocion) = dao.actualizar(promocion)
+    suspend fun actualizar(promocion: Promocion): Promocion {
+        val actualizada = llamadaApi { api.actualizar(promocion.id, promocion.aRequest()) }.aModelo()
+        _promociones.update { lista -> lista.map { if (it.id == actualizada.id) actualizada else it } }
+        return actualizada
+    }
 
-    suspend fun eliminar(promocion: Promocion) = dao.eliminar(promocion)
-
-    private fun promocionesDeEjemplo(): List<Promocion> = listOf(
-        Promocion(
-            comercio = "Café del Puerto",
-            beneficio = "2x1 en café de especialidad",
-            condiciones = "Válido de lunes a jueves, no acumulable con otras promociones",
-            periodo = "Hasta el 30 de noviembre",
-            latitud = -33.0458,
-            longitud = -71.6197
-        ),
-        Promocion(
-            comercio = "Sushi Concón",
-            beneficio = "30% de descuento en el total de la cuenta",
-            condiciones = "Solo almuerzo, válido para mesas de hasta 4 personas",
-            periodo = "Hasta el 15 de noviembre",
-            latitud = -32.9281,
-            longitud = -71.5240
-        ),
-        Promocion(
-            comercio = "Parrilla Valparaíso",
-            beneficio = "Postre gratis con cualquier plato principal",
-            condiciones = "No válido en días feriados",
-            periodo = "Hasta el 20 de noviembre",
-            latitud = -33.0472,
-            longitud = -71.6128
-        )
-    )
+    suspend fun eliminar(promocion: Promocion) {
+        llamadaApi { api.eliminar(promocion.id).exigirExito() }
+        _promociones.update { lista -> lista.filterNot { it.id == promocion.id } }
+    }
 }

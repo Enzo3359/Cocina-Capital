@@ -3,6 +3,7 @@ package com.proyecto.cocinacapital.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.proyecto.cocinacapital.model.Usuario
+import com.proyecto.cocinacapital.network.mensajeParaUsuario
 import com.proyecto.cocinacapital.repository.UsuarioRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16,13 +17,6 @@ class LoginViewModel(
 ) : ViewModel() {
     private val _estado = MutableStateFlow(LoginUiState())
     val estado: StateFlow<LoginUiState> = _estado.asStateFlow()
-
-    init {
-        viewModelScope.launch {
-            repository.sembrarAdminSiNoExiste()
-            repository.sembrarPersonalSiNoExiste()
-        }
-    }
 
     fun onCorreoChange(valor: String) {
         _estado.update { it.copy(correo = valor, errores = it.errores.copy(correo = null)) }
@@ -70,8 +64,9 @@ class LoginViewModel(
                 sesionViewModel.iniciarSesion(usuario)
                 onExito(usuario)
             } catch (e: Exception) {
+                val mensaje = e.mensajeParaUsuario("Ocurrió un error al iniciar sesión, intentá de nuevo")
                 _estado.update {
-                    it.copy(errores = it.errores.copy(clave = "Ocurrió un error al iniciar sesión, intentá de nuevo"))
+                    it.copy(errores = it.errores.copy(clave = mensaje))
                 }
             } finally {
                 _estado.update { it.copy(cargando = false) }

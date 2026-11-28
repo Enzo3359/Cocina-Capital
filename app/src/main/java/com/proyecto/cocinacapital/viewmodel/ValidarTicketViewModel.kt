@@ -2,7 +2,7 @@ package com.proyecto.cocinacapital.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.proyecto.cocinacapital.model.EstadoTicket
+import com.proyecto.cocinacapital.network.mensajeParaUsuario
 import com.proyecto.cocinacapital.repository.TicketRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,31 +19,30 @@ class ValidarTicketViewModel(
     private val _resultado = MutableStateFlow<ResultadoValidacion?>(null)
     val resultado: StateFlow<ResultadoValidacion?> = _resultado.asStateFlow()
 
+    private val _validando = MutableStateFlow(false)
+    val validando: StateFlow<Boolean> = _validando.asStateFlow()
+
     fun validarCodigo(codigo: String) {
         val codigoNormalizado = codigo.trim().uppercase()
         if (codigoNormalizado.isEmpty()) {
             _resultado.value = ResultadoValidacion("Código no reconocido", valido = false)
             return
         }
+        if (_validando.value) return
 
         viewModelScope.launch {
+            _validando.value = true
             try {
-                val ticket = ticketRepository.buscarPorCodigo(codigoNormalizado)
-                _resultado.value = when {
-                    ticket == null -> ResultadoValidacion("Ticket no reconocido", valido = false)
-                    ticket.estado == EstadoTicket.UTILIZADO ->
-                        ResultadoValidacion("Ticket ya utilizado", valido = false)
-                    ticket.estado == EstadoTicket.VENCIDO ->
-                        ResultadoValidacion("Ticket vencido", valido = false)
-                    ticket.estado == EstadoTicket.ANULADO ->
-                        ResultadoValidacion("Ticket anulado", valido = false)
-                    else -> {
-                        ticketRepository.marcarUtilizado(ticket)
-                        ResultadoValidacion("Ticket válido, aceptado", valido = true)
-                    }
-                }
+                // El servidor decide el resultado y marca el ticket como utilizado de forma atómica
+                val validacion = ticketRepository.validar(codigoNormalizado)
+                _resultado.value = ResultadoValidacion(validacion.mensaje, validacion.valido)
             } catch (e: Exception) {
-                _resultado.value = ResultadoValidacion("Ocurrió un error al validar, intentá de nuevo", valido = false)
+                _resultado.value = ResultadoValidacion(
+                    e.mensajeParaUsuario("Ocurrió un error al validar, intentá de nuevo"),
+                    valido = false
+                )
+            } finally {
+                _validando.value = false
             }
         }
     }

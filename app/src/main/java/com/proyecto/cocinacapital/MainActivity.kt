@@ -5,10 +5,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalContext
-import com.proyecto.cocinacapital.model.AppDatabase
+import com.proyecto.cocinacapital.network.ApiClient
+import com.proyecto.cocinacapital.offline.ColaComprasPendientes
 import com.proyecto.cocinacapital.repository.PromocionRepository
 import com.proyecto.cocinacapital.repository.TicketRepository
+import com.proyecto.cocinacapital.repository.UbicacionRepository
 import com.proyecto.cocinacapital.repository.UsuarioRepository
 import com.proyecto.cocinacapital.ui.theme.CocinaCapitalTheme
 import com.proyecto.cocinacapital.navigation.AppNavHost
@@ -26,22 +27,24 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             CocinaCapitalTheme {
-                val context = LocalContext.current
-                val db = remember { AppDatabase.getDatabase(context) }
-                val usuarioRepository = remember { UsuarioRepository(db.usuarioDao()) }
-                val promocionRepository = remember { PromocionRepository(db.promocionDao()) }
-                val ticketRepository = remember { TicketRepository(db.ticketDao()) }
+                // Cada repositorio habla con su microservicio a través de Retrofit
+                val usuarioRepository = remember { UsuarioRepository(ApiClient.usuarioApi) }
+                val promocionRepository = remember { PromocionRepository(ApiClient.promocionApi) }
+                val ticketRepository = remember { TicketRepository(ApiClient.ticketApi) }
+                // API externa (Nominatim), separada de los microservicios propios
+                val ubicacionRepository = remember { UbicacionRepository(ApiClient.nominatimApi) }
+                val colaComprasPendientes = remember { ColaComprasPendientes(applicationContext) }
                 val sesionViewModel = remember { SesionViewModel() }
                 val registroViewModel = remember { RegistroViewModel(usuarioRepository) }
                 val loginViewModel = remember { LoginViewModel(usuarioRepository, sesionViewModel) }
                 val inicioViewModel = remember {
-                    InicioViewModel(promocionRepository, ticketRepository, sesionViewModel)
+                    InicioViewModel(promocionRepository, ticketRepository, sesionViewModel, colaComprasPendientes)
                 }
                 val ticketViewModel = remember {
                     TicketViewModel(ticketRepository, promocionRepository, sesionViewModel)
                 }
                 val adminViewModel = remember {
-                    AdminViewModel(promocionRepository, sesionViewModel)
+                    AdminViewModel(promocionRepository, ubicacionRepository, sesionViewModel)
                 }
                 val validarTicketViewModel = remember {
                     ValidarTicketViewModel(ticketRepository, sesionViewModel)

@@ -2,13 +2,15 @@ package com.proyecto.cocinacapital.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.proyecto.cocinacapital.model.Usuario
+import com.proyecto.cocinacapital.network.ApiException
+import com.proyecto.cocinacapital.network.mensajeParaUsuario
 import com.proyecto.cocinacapital.repository.UsuarioRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.net.HttpURLConnection
 
 class RegistroViewModel(private val repository: UsuarioRepository) : ViewModel() {
     private val _estado = MutableStateFlow(RegistroUiState())
@@ -109,20 +111,19 @@ class RegistroViewModel(private val repository: UsuarioRepository) : ViewModel()
         viewModelScope.launch {
             _estado.update { it.copy(cargando = true) }
             try {
-                if (repository.existeCorreo(actual.correo)) {
-                    _estado.update {
-                        it.copy(errores = it.errores.copy(correo = "Ya existe una cuenta con este correo"))
-                    }
-                    return@launch
-                }
-                repository.registrar(
-                    Usuario(nombre = actual.nombre, correo = actual.correo, clave = actual.clave)
-                )
+                repository.registrar(nombre = actual.nombre, correo = actual.correo, clave = actual.clave)
                 onExito()
-            } catch (e: Exception) {
-                _estado.update {
-                    it.copy(errores = it.errores.copy(correo = "Ocurrió un error al registrarte, intentá de nuevo"))
+            } catch (e: ApiException) {
+                // 409: el correo ya está registrado. 400: el servidor rechazó algún campo.
+                val mensaje = if (e.codigo == HttpURLConnection.HTTP_CONFLICT) {
+                    "Ya existe una cuenta con este correo"
+                } else {
+                    e.errores["correo"] ?: e.message ?: "No se pudo completar el registro"
                 }
+                _estado.update { it.copy(errores = it.errores.copy(correo = mensaje)) }
+            } catch (e: Exception) {
+                val mensaje = e.mensajeParaUsuario("Ocurrió un error al registrarte, intentá de nuevo")
+                _estado.update { it.copy(errores = it.errores.copy(correo = mensaje)) }
             } finally {
                 _estado.update { it.copy(cargando = false) }
             }

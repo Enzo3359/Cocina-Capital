@@ -1,7 +1,6 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.ksp)
 }
 
 android {
@@ -20,6 +19,15 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Host donde corren los microservicios. 10.0.2.2 es el computador visto desde el emulador.
+        // Para un celular físico: agregar apiHost=192.168.x.x en gradle.properties (IP del computador).
+        val apiHost = providers.gradleProperty("apiHost").getOrElse("10.0.2.2")
+        buildConfigField("String", "URL_USUARIOS", "\"http://$apiHost:8081/\"")
+        buildConfigField("String", "URL_PROMOCIONES", "\"http://$apiHost:8082/\"")
+        buildConfigField("String", "URL_TICKETS", "\"http://$apiHost:8083/\"")
+        // API externa (pública, sin clave): búsqueda de direcciones de OpenStreetMap
+        buildConfigField("String", "URL_NOMINATIM", "\"https://nominatim.openstreetmap.org/\"")
     }
 
     buildTypes {
@@ -35,6 +43,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -51,12 +60,14 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
-    implementation(libs.androidx.room.runtime)
-    implementation(libs.androidx.room.ktx)
+    implementation(libs.retrofit)
+    implementation(libs.retrofit.converter.gson)
+    implementation(libs.okhttp.logging.interceptor)
     implementation(libs.zxing.core)
     implementation(libs.play.services.code.scanner)
     implementation(libs.play.services.location)
-    ksp(libs.androidx.room.compiler)
+    implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.datastore.preferences)
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)

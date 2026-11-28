@@ -30,7 +30,10 @@ fun BarraInferiorCliente(navController: NavController, rutaActual: String) {
             selected = rutaActual == Rutas.MIS_TICKETS,
             onClick = {
                 if (rutaActual != Rutas.MIS_TICKETS) {
-                    navController.navigate(Rutas.MIS_TICKETS)
+                    navController.navigate(Rutas.MIS_TICKETS) {
+                        popUpTo(Rutas.INICIO)
+                        launchSingleTop = true
+                    }
                 }
             },
             icon = { Icon(Icons.Filled.ConfirmationNumber, contentDescription = "Mis tickets") },

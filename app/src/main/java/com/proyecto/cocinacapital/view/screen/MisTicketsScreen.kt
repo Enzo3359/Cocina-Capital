@@ -23,6 +23,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -35,6 +36,7 @@ import com.proyecto.cocinacapital.model.EstadoTicket
 import com.proyecto.cocinacapital.navigation.Rutas
 import com.proyecto.cocinacapital.util.generarQr
 import com.proyecto.cocinacapital.view.components.BarraInferiorCliente
+import com.proyecto.cocinacapital.view.components.EstadoCarga
 import com.proyecto.cocinacapital.viewmodel.TicketConPromocion
 import com.proyecto.cocinacapital.viewmodel.TicketViewModel
 
@@ -45,6 +47,13 @@ fun PantallaMisTickets(
     viewModel: TicketViewModel
 ) {
     val tickets by viewModel.tickets.collectAsState()
+    val cargando by viewModel.cargando.collectAsState()
+    val error by viewModel.error.collectAsState()
+
+    // Se consulta ms-tickets al entrar: el estado cambia cuando el comercio valida un ticket
+    LaunchedEffect(Unit) {
+        viewModel.cargarTickets()
+    }
 
     Scaffold(
         topBar = {
@@ -73,7 +82,14 @@ fun PantallaMisTickets(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            if (tickets.isEmpty()) {
+            EstadoCarga(
+                cargando = cargando,
+                error = error,
+                hayDatos = tickets.isNotEmpty(),
+                onReintentar = viewModel::cargarTickets
+            )
+
+            if (tickets.isEmpty() && !cargando && error == null) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -107,7 +123,7 @@ fun PantallaMisTickets(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(tickets) { ticketConPromocion ->
+                    items(tickets, key = { it.ticket.id }) { ticketConPromocion ->
                         TarjetaTicket(ticketConPromocion)
                     }
                 }

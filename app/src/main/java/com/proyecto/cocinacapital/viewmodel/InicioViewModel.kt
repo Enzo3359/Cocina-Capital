@@ -3,6 +3,10 @@ package com.proyecto.cocinacapital.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.proyecto.cocinacapital.model.Promocion
+import com.proyecto.cocinacapital.network.SinConexionException
+import com.proyecto.cocinacapital.network.mensajeParaUsuario
+import com.proyecto.cocinacapital.offline.ColaComprasPendientes
+import com.proyecto.cocinacapital.offline.CompraPendiente
 import com.proyecto.cocinacapital.repository.PromocionRepository
 import com.proyecto.cocinacapital.repository.TicketRepository
 import com.proyecto.cocinacapital.util.calcularDistanciaKm
@@ -20,7 +24,8 @@ import kotlinx.coroutines.launch
 class InicioViewModel(
     private val promocionRepository: PromocionRepository,
     private val ticketRepository: TicketRepository,
-    private val sesionViewModel: SesionViewModel
+    private val sesionViewModel: SesionViewModel,
+    private val colaComprasPendientes: ColaComprasPendientes
 ) : ViewModel() {
 
     private val _ubicacion = MutableStateFlow<Pair<Double, Double>?>(null)
@@ -46,6 +51,13 @@ class InicioViewModel(
             initialValue = emptyList()
         )
 
+    private val _cargando = MutableStateFlow(false)
+    val cargando: StateFlow<Boolean> = _cargando.asStateFlow()
+
+    // Error al cargar la lista: se mantiene visible junto al botón "Reintentar"
+    private val _errorCarga = MutableStateFlow<String?>(null)
+    val errorCarga: StateFlow<String?> = _errorCarga.asStateFlow()
+
     private val _mensaje = MutableStateFlow<String?>(null)
     val mensaje: StateFlow<String?> = _mensaje.asStateFlow()
 
@@ -63,9 +75,18 @@ class InicioViewModel(
             initialValue = sesionViewModel.usuarioActual.value?.nombre
         )
 
-    init {
+    fun cargarPromociones() {
+        if (_cargando.value) return
         viewModelScope.launch {
-            promocionRepository.sembrarSiVacio()
+            _cargando.value = true
+            _errorCarga.value = null
+            try {
+                promocionRepository.refrescar()
+            } catch (e: Exception) {
+                _errorCarga.value = e.mensajeParaUsuario("No se pudieron cargar las promociones")
+            } finally {
+                _cargando.value = false
+            }
         }
     }
 
@@ -80,14 +101,17 @@ class InicioViewModel(
         _comprandoIds.update { it + promocion.id }
         viewModelScope.launch {
             try {
-                if (ticketRepository.yaTieneTicket(usuario.id, promocion.id)) {
-                    _error.value = "Ya tenés un ticket de esta promoción"
-                    return@launch
-                }
                 ticketRepository.comprarTicket(idUsuario = usuario.id, idPromocion = promocion.id)
                 _mensaje.value = "Ticket adquirido para ${promocion.comercio}"
+            } catch (e: SinConexionException) {
+                // Sin internet: se guarda localmente y se reintenta solo apenas haya WiFi
+                colaComprasPendientes.agregarYProgramarSincronizacion(
+                    CompraPendiente(idUsuario = usuario.id, idPromocion = promocion.id, comercio = promocion.comercio)
+                )
+                _mensaje.value = "Sin conexión: la compra de ${promocion.comercio} se completará cuando tengas WiFi"
             } catch (e: Exception) {
-                _error.value = "No se pudo comprar el ticket, intentá de nuevo"
+                // El servidor responde 409 con "Ya tienes un ticket para esta promoción"
+                _error.value = e.mensajeParaUsuario("No se pudo comprar el ticket, intentá de nuevo")
             } finally {
                 _comprandoIds.update { it - promocion.id }
             }

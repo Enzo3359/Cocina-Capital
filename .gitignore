@@ -13,3 +13,9 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Material de apoyo del curso (PDFs, capturas) - no es parte de la app
+app/src/main/java/com/proyecto/cocinacapital/indicaciones/
+
+# Respaldo generado por Android Studio al crear iconos, no lo usa el build
+/icon_backup_default/

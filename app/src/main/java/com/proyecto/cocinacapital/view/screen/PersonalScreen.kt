@@ -43,6 +43,7 @@ fun PantallaPersonal(
 ) {
     val context = LocalContext.current
     val resultado by viewModel.resultado.collectAsState()
+    val validando by viewModel.validando.collectAsState()
 
     val opciones = remember {
         GmsBarcodeScannerOptions.Builder()
@@ -88,6 +89,7 @@ fun PantallaPersonal(
                             viewModel.errorEscaneo()
                         }
                 },
+                enabled = !validando,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Escanear ticket")
@@ -111,9 +113,10 @@ fun PantallaPersonal(
                     viewModel.validarCodigo(codigoIngresado)
                     codigoIngresado = ""
                 },
+                enabled = !validando,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Validar código")
+                Text(if (validando) "Validando..." else "Validar código")
             }
 
             resultado?.let {
