@@ -5,7 +5,6 @@ import com.proyecto.cocinacapital.model.Promocion
 import com.proyecto.cocinacapital.model.Ticket
 import com.proyecto.cocinacapital.model.Ubicacion
 import com.proyecto.cocinacapital.model.Usuario
-import com.proyecto.cocinacapital.model.ValidacionTicket
 
 // ---------- ms-usuarios ----------
 
@@ -27,44 +26,54 @@ fun UsuarioDto.aModelo() = Usuario(id = id, nombre = nombre, correo = correo, ro
 
 data class PromocionRequest(
     val comercio: String,
-    val beneficio: String,
-    val condiciones: String,
-    val periodo: String,
     val direccion: String,
     val latitud: Double,
-    val longitud: Double
+    val longitud: Double,
+    val consumoPromedioPorPersona: Double,
+    val diaSemana: String,
+    val horaInicio: String,
+    val horaFin: String,
+    val porcentajeDescuento: Double
 )
 
 data class PromocionDto(
     val id: Int,
     val comercio: String,
-    val beneficio: String,
-    val condiciones: String,
-    val periodo: String,
     val direccion: String?,
     val latitud: Double,
-    val longitud: Double
+    val longitud: Double,
+    val consumoPromedioPorPersona: Double,
+    val diaSemana: String,
+    val horaInicio: String,
+    val horaFin: String,
+    val porcentajeDescuento: Double,
+    val activa: Boolean
 )
 
 fun PromocionDto.aModelo() = Promocion(
     id = id,
     comercio = comercio,
-    beneficio = beneficio,
-    condiciones = condiciones,
-    periodo = periodo,
     direccion = direccion.orEmpty(),
     latitud = latitud,
-    longitud = longitud
+    longitud = longitud,
+    consumoPromedioPorPersona = consumoPromedioPorPersona,
+    diaSemana = diaSemana,
+    horaInicio = horaInicio,
+    horaFin = horaFin,
+    porcentajeDescuento = porcentajeDescuento,
+    activa = activa
 )
 
 fun Promocion.aRequest() = PromocionRequest(
     comercio = comercio.trim(),
-    beneficio = beneficio.trim(),
-    condiciones = condiciones.trim(),
-    periodo = periodo.trim(),
     direccion = direccion.trim(),
     latitud = latitud,
-    longitud = longitud
+    longitud = longitud,
+    consumoPromedioPorPersona = consumoPromedioPorPersona,
+    diaSemana = diaSemana,
+    horaInicio = horaInicio,
+    horaFin = horaFin,
+    porcentajeDescuento = porcentajeDescuento
 )
 
 // ---------- API externa: Nominatim (OpenStreetMap) ----------
@@ -84,38 +93,43 @@ fun LugarNominatimDto.aModelo(): Ubicacion? {
 
 // ---------- ms-tickets ----------
 
-data class CompraRequest(val idUsuario: Int, val idPromocion: Int)
+data class CompraRequest(val idPromocion: Int, val cantidadPersonas: Int)
 
-data class ValidacionRequest(val codigo: String)
+data class ValidarTicketRequest(val codigoQr: String)
 
 data class TicketDto(
     val id: Int,
     val idUsuario: Int,
     val idPromocion: Int,
-    val codigo: String,
+    val comercio: String,
+    val cantidadPersonas: Int,
+    val consumoPromedioPorPersona: Double,
+    val porcentajeDescuento: Double,
+    val montoConsumoEstimado: Double,
+    val precioTicket: Double,
+    val montoDescuento: Double,
+    val codigoQr: String,
     val estado: String,
     val fechaCompra: String?,
     val fechaUso: String?
-)
-
-data class ValidacionDto(
-    val resultado: String,
-    val mensaje: String,
-    val valido: Boolean,
-    val ticket: TicketDto?
 )
 
 fun TicketDto.aModelo() = Ticket(
     id = id,
     idUsuario = idUsuario,
     idPromocion = idPromocion,
-    codigo = codigo,
+    comercio = comercio,
+    cantidadPersonas = cantidadPersonas,
+    consumoPromedioPorPersona = consumoPromedioPorPersona,
+    porcentajeDescuento = porcentajeDescuento,
+    montoConsumoEstimado = montoConsumoEstimado,
+    precioTicket = precioTicket,
+    montoDescuento = montoDescuento,
+    codigoQr = codigoQr,
     estado = estado,
     fechaCompra = fechaCompra.orEmpty(),
     fechaUso = fechaUso
 )
-
-fun ValidacionDto.aModelo() = ValidacionTicket(resultado = resultado, mensaje = mensaje, valido = valido)
 
 // ---------- errores (mismo formato en los tres microservicios) ----------
 

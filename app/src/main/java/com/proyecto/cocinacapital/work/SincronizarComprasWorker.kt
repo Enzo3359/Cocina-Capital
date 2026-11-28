@@ -30,7 +30,10 @@ class SincronizarComprasWorker(contexto: Context, parametros: WorkerParameters) 
         var siguePendienteAlguna = false
         for (compra in pendientes) {
             try {
-                ticketRepository.comprarTicket(idUsuario = compra.idUsuario, idPromocion = compra.idPromocion)
+                ticketRepository.comprarTicket(
+                    idPromocion = compra.idPromocion,
+                    cantidadPersonas = compra.cantidadPersonas
+                )
                 cola.quitar(compra)
             } catch (e: SinConexionException) {
                 // Sin conexión todavía (o se perdió la de WiFi): se reintenta en la próxima corrida

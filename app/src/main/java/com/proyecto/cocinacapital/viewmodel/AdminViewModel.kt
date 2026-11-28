@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalTime
+import java.time.format.DateTimeParseException
 
 class AdminViewModel(
     private val repository: PromocionRepository,
@@ -51,9 +53,11 @@ class AdminViewModel(
             mostrandoFormulario = true,
             editandoId = promocion.id,
             comercio = promocion.comercio,
-            beneficio = promocion.beneficio,
-            condiciones = promocion.condiciones,
-            periodo = promocion.periodo,
+            consumoPromedioPorPersona = formatearNumero(promocion.consumoPromedioPorPersona),
+            diaSemana = promocion.diaSemana,
+            horaInicio = promocion.horaInicio.take(5),
+            horaFin = promocion.horaFin.take(5),
+            porcentajeDescuento = formatearNumero(promocion.porcentajeDescuento),
             direccion = promocion.direccion,
             latitud = promocion.latitud,
             longitud = promocion.longitud,
@@ -70,14 +74,26 @@ class AdminViewModel(
     fun onComercioChange(valor: String) =
         _estado.update { it.copy(comercio = valor, errores = it.errores.copy(comercio = null)) }
 
-    fun onBeneficioChange(valor: String) =
-        _estado.update { it.copy(beneficio = valor, errores = it.errores.copy(beneficio = null)) }
+    fun onConsumoPromedioChange(valor: String) =
+        _estado.update {
+            it.copy(
+                consumoPromedioPorPersona = valor,
+                errores = it.errores.copy(consumoPromedioPorPersona = null)
+            )
+        }
 
-    fun onCondicionesChange(valor: String) =
-        _estado.update { it.copy(condiciones = valor, errores = it.errores.copy(condiciones = null)) }
+    fun onDiaSemanaChange(valor: String) = _estado.update { it.copy(diaSemana = valor) }
 
-    fun onPeriodoChange(valor: String) =
-        _estado.update { it.copy(periodo = valor, errores = it.errores.copy(periodo = null)) }
+    fun onHoraInicioChange(valor: String) =
+        _estado.update { it.copy(horaInicio = valor, errores = it.errores.copy(horaInicio = null)) }
+
+    fun onHoraFinChange(valor: String) =
+        _estado.update { it.copy(horaFin = valor, errores = it.errores.copy(horaFin = null)) }
+
+    fun onPorcentajeDescuentoChange(valor: String) =
+        _estado.update {
+            it.copy(porcentajeDescuento = valor, errores = it.errores.copy(porcentajeDescuento = null))
+        }
 
     /** Si cambia la dirección, la ubicación anterior deja de ser válida y hay que buscarla de nuevo. */
     fun onDireccionChange(valor: String) =
@@ -95,7 +111,7 @@ class AdminViewModel(
     fun buscarUbicacion() {
         val actual = _estado.value
         if (actual.buscandoUbicacion) return
-        val errorDireccion = validarObligatorio(actual.direccion, "La dirección", 150)
+        val errorDireccion = validarObligatorio(actual.direccion, "La dirección", 200)
         if (errorDireccion != null) {
             _estado.update { it.copy(errores = it.errores.copy(direccion = errorDireccion)) }
             return
@@ -136,23 +152,53 @@ class AdminViewModel(
 
     private fun tieneCoordenadas(latitud: Double, longitud: Double) = latitud != 0.0 || longitud != 0.0
 
+    private fun formatearNumero(valor: Double): String =
+        if (valor == valor.toLong().toDouble()) valor.toLong().toString() else valor.toString()
+
     private fun validarObligatorio(valor: String, campo: String, maximo: Int): String? = when {
         valor.isBlank() -> "$campo no puede estar vacío"
         valor.trim().length > maximo -> "$campo admite hasta $maximo caracteres"
         else -> null
     }
 
+    private fun validarNumeroPositivo(valor: String, campo: String): String? {
+        val numero = valor.trim().toDoubleOrNull() ?: return "$campo debe ser un número"
+        return if (numero <= 0) "$campo debe ser mayor a 0" else null
+    }
+
+    private fun validarPorcentaje(valor: String): String? {
+        val numero = valor.trim().toDoubleOrNull() ?: return "El descuento debe ser un número"
+        return if (numero < 0 || numero > 100) "El descuento debe estar entre 0 y 100" else null
+    }
+
+    private fun parsearHora(valor: String): LocalTime? =
+        try {
+            LocalTime.parse(valor.trim())
+        } catch (e: DateTimeParseException) {
+            null
+        }
+
     fun guardar() {
         val actual = _estado.value
         if (actual.cargando) return
 
+        val horaInicio = parsearHora(actual.horaInicio)
+        val horaFin = parsearHora(actual.horaFin)
+
         // Mismos límites que valida ms-promociones
         val errores = AdminErrores(
-            comercio = validarObligatorio(actual.comercio, "El comercio", 80),
-            beneficio = validarObligatorio(actual.beneficio, "El beneficio", 120),
-            condiciones = validarObligatorio(actual.condiciones, "Las condiciones", 255),
-            periodo = validarObligatorio(actual.periodo, "El periodo", 80),
-            direccion = validarObligatorio(actual.direccion, "La dirección", 150)
+            comercio = validarObligatorio(actual.comercio, "El comercio", 150),
+            consumoPromedioPorPersona = validarNumeroPositivo(
+                actual.consumoPromedioPorPersona, "El consumo promedio"
+            ),
+            horaInicio = if (horaInicio == null) "Formato de hora inválido (ej: 19:00)" else null,
+            horaFin = when {
+                horaFin == null -> "Formato de hora inválido (ej: 23:00)"
+                horaInicio != null && !horaFin.isAfter(horaInicio) -> "La hora de fin debe ser posterior a la de inicio"
+                else -> null
+            },
+            porcentajeDescuento = validarPorcentaje(actual.porcentajeDescuento),
+            direccion = validarObligatorio(actual.direccion, "La dirección", 200)
                 ?: if (!tieneCoordenadas(actual.latitud, actual.longitud)) {
                     "Toca \"Buscar ubicación\" para ubicar la dirección"
                 } else null
@@ -163,12 +209,14 @@ class AdminViewModel(
         val promocion = Promocion(
             id = actual.editandoId ?: 0,
             comercio = actual.comercio,
-            beneficio = actual.beneficio,
-            condiciones = actual.condiciones,
-            periodo = actual.periodo,
             direccion = actual.direccion,
             latitud = actual.latitud,
-            longitud = actual.longitud
+            longitud = actual.longitud,
+            consumoPromedioPorPersona = actual.consumoPromedioPorPersona.trim().toDouble(),
+            diaSemana = actual.diaSemana,
+            horaInicio = actual.horaInicio.trim(),
+            horaFin = actual.horaFin.trim(),
+            porcentajeDescuento = actual.porcentajeDescuento.trim().toDouble()
         )
 
         viewModelScope.launch {
@@ -188,9 +236,10 @@ class AdminViewModel(
                         error = e.message,
                         errores = AdminErrores(
                             comercio = e.errores["comercio"],
-                            beneficio = e.errores["beneficio"],
-                            condiciones = e.errores["condiciones"],
-                            periodo = e.errores["periodo"],
+                            consumoPromedioPorPersona = e.errores["consumoPromedioPorPersona"],
+                            horaInicio = e.errores["horaInicio"],
+                            horaFin = e.errores["horaFin"],
+                            porcentajeDescuento = e.errores["porcentajeDescuento"],
                             direccion = e.errores["direccion"]
                         )
                     )

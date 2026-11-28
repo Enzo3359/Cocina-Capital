@@ -9,29 +9,39 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import com.proyecto.cocinacapital.model.DiaSemana
+import com.proyecto.cocinacapital.model.Promocion
 import com.proyecto.cocinacapital.navigation.Rutas
 import com.proyecto.cocinacapital.util.obtenerUbicacion
 import com.proyecto.cocinacapital.view.components.BarraInferiorCliente
@@ -54,6 +64,9 @@ fun PantallaInicio(
     val cargando by viewModel.cargando.collectAsState()
     val errorCarga by viewModel.errorCarga.collectAsState()
     val context = LocalContext.current
+
+    var promocionSeleccionada by remember { mutableStateOf<Promocion?>(null) }
+    var cantidadTexto by remember { mutableStateOf("2") }
 
     // Cada vez que se entra a la pantalla se piden las promociones a ms-promociones
     LaunchedEffect(Unit) {
@@ -155,11 +168,64 @@ fun PantallaInicio(
                         promocionConDistancia,
                         esMasCercana = indice == 0 && promocionConDistancia.distanciaKm != null,
                         comprando = promocionConDistancia.promocion.id in comprandoIds,
-                        onComprar = { viewModel.comprarTicket(promocionConDistancia.promocion) }
+                        onComprar = {
+                            cantidadTexto = "2"
+                            promocionSeleccionada = promocionConDistancia.promocion
+                        }
                     )
                 }
             }
         }
+    }
+
+    promocionSeleccionada?.let { promocion ->
+        val cantidad = cantidadTexto.toIntOrNull()
+        val montoEstimado = cantidad?.let { it * promocion.consumoPromedioPorPersona }
+        val precioTicket = montoEstimado?.times(0.10)
+        val montoDescuento = montoEstimado?.times(promocion.porcentajeDescuento / 100)
+
+        AlertDialog(
+            onDismissRequest = { promocionSeleccionada = null },
+            title = { Text("Comprar ticket: ${promocion.comercio}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = cantidadTexto,
+                        onValueChange = { cantidadTexto = it },
+                        label = { Text("Cantidad de personas") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (cantidad == null || cantidad <= 0) {
+                        Text(
+                            "Ingresa una cantidad válida",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    } else {
+                        Text("Pagas en la app: $${precioTicket?.toInt()}", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            "Descuento en el local: $${montoDescuento?.toInt()}",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.comprarTicket(promocion, cantidad ?: 1)
+                        promocionSeleccionada = null
+                    },
+                    enabled = cantidad != null && cantidad > 0
+                ) {
+                    Text("Confirmar compra")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { promocionSeleccionada = null }) { Text("Cancelar") }
+            }
+        )
     }
 }
 
@@ -211,14 +277,17 @@ private fun TarjetaPromocion(
                     color = MaterialTheme.colorScheme.primary
                 )
             }
-            Text(promocion.beneficio, style = MaterialTheme.typography.bodyLarge)
             Text(
-                promocion.condiciones,
+                "${promocion.porcentajeDescuento.toInt()}% de descuento",
+                style = MaterialTheme.typography.bodyLarge
+            )
+            Text(
+                "${DiaSemana.etiqueta(promocion.diaSemana)} de ${promocion.horaInicio.take(5)} a ${promocion.horaFin.take(5)}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                promocion.periodo,
+                "Consumo promedio: $${promocion.consumoPromedioPorPersona.toInt()} por persona",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

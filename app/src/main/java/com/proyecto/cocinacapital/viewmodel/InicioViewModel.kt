@@ -94,19 +94,23 @@ class InicioViewModel(
         _ubicacion.value = lat to lng
     }
 
-    fun comprarTicket(promocion: Promocion) {
+    fun comprarTicket(promocion: Promocion, cantidadPersonas: Int) {
         if (promocion.id in _comprandoIds.value) return
-        val usuario = sesionViewModel.usuarioActual.value ?: return
+        sesionViewModel.usuarioActual.value ?: return
 
         _comprandoIds.update { it + promocion.id }
         viewModelScope.launch {
             try {
-                ticketRepository.comprarTicket(idUsuario = usuario.id, idPromocion = promocion.id)
+                ticketRepository.comprarTicket(idPromocion = promocion.id, cantidadPersonas = cantidadPersonas)
                 _mensaje.value = "Ticket adquirido para ${promocion.comercio}"
             } catch (e: SinConexionException) {
                 // Sin internet: se guarda localmente y se reintenta solo apenas haya WiFi
                 colaComprasPendientes.agregarYProgramarSincronizacion(
-                    CompraPendiente(idUsuario = usuario.id, idPromocion = promocion.id, comercio = promocion.comercio)
+                    CompraPendiente(
+                        idPromocion = promocion.id,
+                        cantidadPersonas = cantidadPersonas,
+                        comercio = promocion.comercio
+                    )
                 )
                 _mensaje.value = "Sin conexión: la compra de ${promocion.comercio} se completará cuando tengas WiFi"
             } catch (e: Exception) {

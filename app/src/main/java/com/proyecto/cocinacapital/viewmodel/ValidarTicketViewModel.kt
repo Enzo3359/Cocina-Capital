@@ -33,9 +33,14 @@ class ValidarTicketViewModel(
         viewModelScope.launch {
             _validando.value = true
             try {
-                // El servidor decide el resultado y marca el ticket como utilizado de forma atómica
-                val validacion = ticketRepository.validar(codigoNormalizado)
-                _resultado.value = ResultadoValidacion(validacion.mensaje, validacion.valido)
+                // El servidor decide si es válido y marca el ticket como utilizado de forma atómica;
+                // si no, responde 409/404 y cae en el catch
+                val ticket = ticketRepository.validar(codigoNormalizado)
+                _resultado.value = ResultadoValidacion(
+                    "Ticket válido: ${ticket.comercio}, ${ticket.cantidadPersonas} personas, " +
+                        "descuento $${ticket.montoDescuento.toInt()}",
+                    valido = true
+                )
             } catch (e: Exception) {
                 _resultado.value = ResultadoValidacion(
                     e.mensajeParaUsuario("Ocurrió un error al validar, intentá de nuevo"),

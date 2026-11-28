@@ -30,7 +30,7 @@ class TicketViewModel(
                 flowOf(emptyList())
             } else {
                 combine(
-                    ticketRepository.obtenerTicketsDeUsuario(usuario.id),
+                    ticketRepository.tickets,
                     promocionRepository.promociones
                 ) { tickets, promociones ->
                     tickets.map { ticket ->
@@ -60,13 +60,13 @@ class TicketViewModel(
      * comercio ya lo validó) y las promociones, para mostrar el nombre del comercio.
      */
     fun cargarTickets() {
-        val usuario = sesionViewModel.usuarioActual.value ?: return
+        sesionViewModel.usuarioActual.value ?: return
         if (_cargando.value) return
         viewModelScope.launch {
             _cargando.value = true
             _error.value = null
             try {
-                ticketRepository.refrescarTicketsDeUsuario(usuario.id)
+                ticketRepository.refrescarMisTickets()
                 if (promocionRepository.promociones.value.isEmpty()) {
                     promocionRepository.refrescar()
                 }

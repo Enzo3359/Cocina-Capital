@@ -134,22 +134,23 @@ fun PantallaMisTickets(
 
 @Composable
 private fun TarjetaTicket(ticketConPromocion: TicketConPromocion) {
-    val promocion = ticketConPromocion.promocion
     val ticket = ticketConPromocion.ticket
-    val qr = remember(ticket.codigo) { generarQr(ticket.codigo) }
+    val qr = remember(ticket.codigoQr) { generarQr(ticket.codigoQr) }
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
+            Text(ticket.comercio, style = MaterialTheme.typography.titleMedium)
             Text(
-                promocion?.comercio ?: "Promoción no disponible",
-                style = MaterialTheme.typography.titleMedium
+                "${ticket.cantidadPersonas} personas · Pagaste $${ticket.precioTicket.toInt()}",
+                style = MaterialTheme.typography.bodyMedium
             )
-            promocion?.let {
-                Text(it.beneficio, style = MaterialTheme.typography.bodyMedium)
-            }
+            Text(
+                "Descuento en el local: $${ticket.montoDescuento.toInt()} (${ticket.porcentajeDescuento.toInt()}%)",
+                style = MaterialTheme.typography.bodyMedium
+            )
             Text(
                 "Estado: ${ticket.estado}",
                 style = MaterialTheme.typography.bodySmall,
@@ -170,7 +171,7 @@ private fun TarjetaTicket(ticketConPromocion: TicketConPromocion) {
                 )
                 SelectionContainer {
                     Text(
-                        ticket.codigo,
+                        ticket.codigoQr,
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.primary
                     )

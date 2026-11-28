@@ -2,6 +2,7 @@ package com.proyecto.cocinacapital.view.screen
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,10 +17,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,9 +39,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import com.proyecto.cocinacapital.model.DiaSemana
 import com.proyecto.cocinacapital.model.Promocion
 import com.proyecto.cocinacapital.navigation.Rutas
 import com.proyecto.cocinacapital.view.components.EstadoCarga
@@ -116,6 +124,8 @@ fun PantallaAdmin(
     }
 
     if (estado.mostrandoFormulario) {
+        var expandidoDia by remember { mutableStateOf(false) }
+
         AlertDialog(
             onDismissRequest = { viewModel.cerrarFormulario() },
             title = { Text(if (estado.editandoId == null) "Nueva promoción" else "Editar promoción") },
@@ -135,32 +145,82 @@ fun PantallaAdmin(
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
-                        value = estado.beneficio,
-                        onValueChange = viewModel::onBeneficioChange,
-                        label = { Text("Beneficio") },
-                        isError = estado.errores.beneficio != null,
+                        value = estado.consumoPromedioPorPersona,
+                        onValueChange = viewModel::onConsumoPromedioChange,
+                        label = { Text("Consumo promedio por persona ($)") },
+                        placeholder = { Text("Ej: 15000") },
+                        isError = estado.errores.consumoPromedioPorPersona != null,
                         supportingText = {
-                            estado.errores.beneficio?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                            estado.errores.consumoPromedioPorPersona?.let {
+                                Text(it, color = MaterialTheme.colorScheme.error)
+                            }
                         },
                         modifier = Modifier.fillMaxWidth()
                     )
+                    Column {
+                        Text(
+                            "Día de la semana",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Box {
+                            OutlinedButton(
+                                onClick = { expandidoDia = true },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(DiaSemana.etiqueta(estado.diaSemana), modifier = Modifier.weight(1f))
+                                Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
+                            }
+                            DropdownMenu(
+                                expanded = expandidoDia,
+                                onDismissRequest = { expandidoDia = false }
+                            ) {
+                                DiaSemana.valores.forEach { dia ->
+                                    DropdownMenuItem(
+                                        text = { Text(DiaSemana.etiqueta(dia)) },
+                                        onClick = {
+                                            viewModel.onDiaSemanaChange(dia)
+                                            expandidoDia = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = estado.horaInicio,
+                            onValueChange = viewModel::onHoraInicioChange,
+                            label = { Text("Hora inicio") },
+                            placeholder = { Text("19:00") },
+                            isError = estado.errores.horaInicio != null,
+                            supportingText = {
+                                estado.errores.horaInicio?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = estado.horaFin,
+                            onValueChange = viewModel::onHoraFinChange,
+                            label = { Text("Hora fin") },
+                            placeholder = { Text("23:00") },
+                            isError = estado.errores.horaFin != null,
+                            supportingText = {
+                                estado.errores.horaFin?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                     OutlinedTextField(
-                        value = estado.condiciones,
-                        onValueChange = viewModel::onCondicionesChange,
-                        label = { Text("Condiciones") },
-                        isError = estado.errores.condiciones != null,
+                        value = estado.porcentajeDescuento,
+                        onValueChange = viewModel::onPorcentajeDescuentoChange,
+                        label = { Text("% de descuento") },
+                        placeholder = { Text("Ej: 20") },
+                        isError = estado.errores.porcentajeDescuento != null,
                         supportingText = {
-                            estado.errores.condiciones?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = estado.periodo,
-                        onValueChange = viewModel::onPeriodoChange,
-                        label = { Text("Periodo de vigencia") },
-                        isError = estado.errores.periodo != null,
-                        supportingText = {
-                            estado.errores.periodo?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                            estado.errores.porcentajeDescuento?.let {
+                                Text(it, color = MaterialTheme.colorScheme.error)
+                            }
                         },
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -229,7 +289,14 @@ private fun TarjetaPromocionAdmin(
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(promocion.comercio, style = MaterialTheme.typography.titleMedium)
-            Text(promocion.beneficio, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                "${DiaSemana.etiqueta(promocion.diaSemana)} de ${promocion.horaInicio.take(5)} a ${promocion.horaFin.take(5)}",
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Text(
+                "${promocion.porcentajeDescuento.toInt()}% de descuento · consumo promedio $${promocion.consumoPromedioPorPersona.toInt()} por persona",
+                style = MaterialTheme.typography.bodyMedium
+            )
             if (promocion.direccion.isNotBlank()) {
                 Text(
                     promocion.direccion,
