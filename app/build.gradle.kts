@@ -30,8 +30,18 @@ android {
         buildConfigField("String", "URL_NOMINATIM", "\"https://nominatim.openstreetmap.org/\"")
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = file("cocina-capital.jks")
+            storePassword = "cocinacapital2026"
+            keyAlias = "cocinacapital"
+            keyPassword = "cocinacapital2026"
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.getByName("release")
             optimization {
                 enable = false
             }
